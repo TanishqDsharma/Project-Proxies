@@ -1,3 +1,4 @@
+Boundaries:testAuthority() (gas: 528968)
 Suite:invariantAccounting() (runs: 64, calls: 2048, reverts: 2048)
-Suite:testFuzzUpgrade(uint96) (runs: 1000, Î¼: 529063, ~: 529063)
+Suite:testFuzzUpgrade(uint96) (runs: 1000, μ: 529063, ~: 529063)
 Suite:testWorkflow() (gas: 603311)
