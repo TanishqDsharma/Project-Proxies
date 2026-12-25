@@ -1,4 +1,10 @@
-# Local walkthrough
+# Storage and upgrades
+
+The test deploys three proxy addresses over two initial implementations. Initializers are encoded in proxy creation data so each instance owns its own storage. The implementation constructor writes a nonzero sentinel to lock direct initialization.
+
+The UUPS operator calls upgradeToAndCall. The transparent owner manages the ProxyAdmin created by the proxy. The beacon owner changes the implementation shared by its followers. The custom hashed slot is specific to this example. Preserve its field order and validate new layouts separately.
+
+## Local walkthrough
 
 Deploy.run initializes the contracts. LocalDemo.run also performs the interactions below. The broadcast sender owns the initial balances and roles. Amounts use base units unless scaled by ether.
 
@@ -15,34 +21,71 @@ Deploy.run initializes the contracts. LocalDemo.run also performs the interactio
         proxy.increment();
         proxy.upgradeToAndCall(address(new CounterV2()), "");
         CounterV2(address(proxy)).add(2);
-        
+
 ~~~
 
-## Interface notes
+## Contract reference
 
-@notice Compare UUPS authorization, transparent proxy administration and a shared beacon. State lives at a fixed namespace. Each proxy is initialized atomically and the implementation is locked.
-contract Counter {
+### `initialize`
 
-- function _state() internal pure returns (State storage s) {
-@notice Assign the sole operator once in proxy storage.
+Assign the sole operator once in proxy storage.
 
-- function initialize(address owner) external {
-@notice Read the proxy's running count.
+~~~solidity
+function initialize(address owner) external
+~~~
 
-- function count() external view returns (uint256) {
-@notice Increase by one. Only the configured operator may update state.
+### `count`
 
-- function increment() external {
-@notice UUPS variant. Transparent and beacon instances use the plain Counter.
-contract CounterV1 is Counter, UUPSUpgradeable {
+Read the proxy's running count.
 
-- function _authorizeUpgrade(address) internal view override {
-@notice Second implementation preserving the original namespace.
-contract CounterV2 is CounterV1 {
-@notice Increase the count by a custom amount.
+~~~solidity
+function count() external view returns (uint256)
+~~~
 
-- function add(uint256 n) external {
+### `increment`
 
-## Reproduce measurements
+Increase by one. Only the configured operator may update state.
 
-Run forge snapshot to refresh .gas-snapshot. Compare numbers only with the same compiler, optimizer and test inputs. Use forge test -vvvv for per-call event and balance traces.
+~~~solidity
+function increment() external
+~~~
+
+### `add`
+
+Increase the count by a custom amount.
+
+~~~solidity
+function add(uint256 n) external
+~~~
+
+## Reproduce verification
+
+Use `forge test --match-contract Boundaries -vvvv` for edge cases and `forge test --match-contract Suite` for the complete workflow, fuzz cases and invariants. Run `forge coverage` and inspect the row for `src/CounterV1.sol`. The combined total also includes dependency code. A passing invariant only checks the property written in the test over the generated calls.
+
+Local verification used Forge 1.3.5 and Solidity 0.8.30 with the Cancun EVM and 200 optimizer runs. The configuration targets Solidity 0.8.39. Regenerate gas measurements with `forge snapshot` when changing the compiler.
+
+## Continuous integration configuration
+
+The following workflow is provided for review. It is inactive until installed at `.github/workflows/portfolio.yml` in the repository root.
+
+~~~yaml
+name: Portfolio checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - run: |
+          if [ -d 2026 ]; then cd 2026; fi
+          make deps check demo
+          forge test --gas-report
+          forge coverage
+~~~
